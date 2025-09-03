@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Distancia entre Aeropuertos</title>
+    <style>
+        /* ====== Reset básico ====== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        /* ====== Fondo general ====== */
+        body {
+            background: linear-gradient(135deg, #6a11cb, #2575fc); /* Morado → Azul */
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 30px;
+        }
+
+        /* ====== Contenedor principal ====== */
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background: #fff;
+            color: #333;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0px 8px 25px rgba(0, 0, 0, 0.15);
+            animation: fadeIn 0.8s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1, h2 {
+            text-align: center;
+            margin-bottom: 20px;
+            font-weight: bold;
+            color: #6a11cb;
+        }
+
+        /* Botón */
+        button {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            background: linear-gradient(90deg, #6a11cb, #2575fc);
+            border: none;
+            border-radius: 12px;
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s ease, background 0.3s ease;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            background: linear-gradient(90deg, #2575fc, #6a11cb);
+        }
+
+        /* Cards */
+        .card {
+            background: #f9f9ff;
+            border-radius: 18px;
+            padding: 20px;
+            margin: 15px 0;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .card h3 {
+            color: #27072fff;
+            margin-bottom: 12px;
+        }
+
+        .card p {
+            margin: 6px 0;
+            font-size: 15px;
+        }
+
+        /* Sección distancias */
+        .distancias {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+        }
+
+        .distancia-item {
+            background: linear-gradient(135deg, #2575fc, #6a11cb);
+            color: #fff;
+            flex: 1;
+            margin: 0 8px;
+            border-radius: 15px;
+            text-align: center;
+            padding: 18px;
+            font-size: 18px;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+            transition: transform 0.2s ease;
+        }
+
+        .distancia-item:hover {
+            transform: scale(1.05);
+        }
+
+        /* Inputs */
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 15px;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #6a11cb;
+            box-shadow: 0 0 6px rgba(106, 17, 203, 0.4);
+        }
+
+        #error {
+            margin-top: 15px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Calculadora de Distancia entre Aeropuertos</h1>
+
+        <form id="airportForm">
+            {% csrf_token %}
+
+            <label for="aeropuerto_origen">Aeropuerto Origen: </label>
+            <input type="text" id="aeropuerto_origen" name="aeropuerto_origen" placeholder="BOG" maxlength="3" required>
+
+            <label for="aeropuerto_destino">Aeropuerto Destino: </label>
+            <input type="text" id="aeropuerto_destino" name="aeropuerto_destino" placeholder="MEX" maxlength="3" required>
+
+            <button type="submit">Calcular Distancia</button>
+        </form>
+
+        <!-- Info vuelo -->
+        <div id="resultados" style="display: none;">
+            <div class="card">
+                <h3>✈ Información del Vuelo</h3>
+                <p><strong>Origen:</strong> <span id="origen"></span></p>
+                <p><strong>Destino:</strong> <span id="destino"></span></p>
+            </div>
+
+            <!-- Distancias -->
+            <div class="card">
+                <h3>📍 Distancia Calculada</h3>
+                <div class="distancias">
+                    <div class="distancia-item">
+                        <span id="distancia_km"></span><br> Kilómetros
+                    </div>
+                    <div class="distancia-item">
+                        <span id="distancia_millas"></span><br> Millas
+                    </div>
+                    <div class="distancia-item">
+                        <span id="distancia_nauticas"></span><br> Millas Náuticas
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="error" style="display: none; color: red;"></div>
+    </div>
+
+
+    <script>
+        document.getElementById('airportForm').addEventListener('submit',function(e) {
+            e.preventDefault();
+
+            document.getElementById('resultados').style.display = 'none';
+            document.getElementById('error').style.display = 'none';
+
+            const formData = new FormData(this);
+
+            fetch('/calculate/', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    document.getElementById('origen').textContent =
+                        data.aeropuerto_origen.codigo + ' - ' + data.aeropuerto_origen.nombre +
+                        ' (' + data.aeropuerto_origen.ciudad + ', ' + data.aeropuerto_origen.pais + ')';
+
+                    
+                    document.getElementById('destino').textContent =
+                        data.aeropuerto_destino.codigo + ' - ' + data.aeropuerto_destino.nombre + 
+                        ' (' + data.aeropuerto_destino.ciudad + ', ' + data.aeropuerto_destino.pais + ')';
+
+                    document.getElementById('distancia_km').textContent = data.distancia_km;
+                    document.getElementById('distancia_millas').textContent = data.distancia_millas;
+                    document.getElementById('distancia_nauticas').textContent = data.distancia_millas_nauticas;
+                    document.getElementById('resultados').style.display = 'block';
+
+                }else{
+                    document.getElementById('error').textContent = data.error;
+                    document.getElementById('error').style.display = 'block';
+                }
+            })
+            .catch(error => {
+                document.getElementById('error').textContent = 'Error de conexion'
+                document.getElementById('error').style.display = 'block';
+            });
+        });
+    </script>
+</body>
+</html>
